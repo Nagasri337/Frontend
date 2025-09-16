@@ -1,0 +1,212 @@
+import axios from "axios";
+
+const API_URL = "https://jsonplaceholder.typicode.com/users";
+
+export const getUsers = async () => {
+  try {
+    const response = await axios.get(API_URL);
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching users:", error);
+    return [];
+  }
+};
+
+
+// src/context/UserContext.jsx
+import React, { createContext, useEffect, useState } from "react";
+import { getUsers } from "../api/userService";
+
+export const UserContext = createContext();
+
+export const UserProvider = ({ children }) => {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      const data = await getUsers();
+      setUsers(data);
+      setLoading(false);
+    };
+    fetchUsers();
+  }, []);
+
+  const addUser = (newUser) => {
+    setUsers((prev) => [...prev, { ...newUser, id: prev.length + 1 }]);
+  };
+
+  return (
+    <UserContext.Provider value={{ users, loading, addUser }}>
+      {children}
+    </UserContext.Provider>
+  );
+};
+
+
+// src/components/UserCard.jsx
+import React from "react";
+import { Link } from "react-router-dom";
+
+const UserCard = ({ user }) => {
+  return (
+    <div className="bg-white p-4 rounded-xl shadow hover:shadow-lg transition">
+      <h2 className="text-lg font-semibold">{user.name}</h2>
+      <p className="text-sm text-gray-600">{user.email}</p>
+      <Link
+        to={`/user/${user.id}`}
+        className="text-blue-500 text-sm hover:underline mt-2 block"
+      >
+        View Details →
+      </Link>
+    </div>
+  );
+};
+
+
+// src/pages/DashboardPage.jsx
+import React, { useContext, useState } from "react";
+import { UserContext } from "../context/UserContext";
+import UserCard from "../components/UserCard";
+
+const DashboardPage = () => {
+  const { users, loading, addUser } = useContext(UserContext);
+  const [search, setSearch] = useState("");
+  const [newUser, setNewUser] = useState({ name: "", email: "" });
+
+  const filteredUsers = users.filter(
+    (u) =>
+      u.name.toLowerCase().includes(search.toLowerCase()) ||
+      u.email.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleAddUser = (e) => {
+    e.preventDefault();
+    if (!newUser.name || !newUser.email) return;
+    addUser(newUser);
+    setNewUser({ name: "", email: "" });
+  };
+
+  if (loading) return <p className="text-center mt-10">Loading users...</p>;
+
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-bold mb-4">User Dashboard</h1>
+
+      {/* Search */}
+      <input
+        type="text"
+        placeholder="Search by name or email..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="border p-2 rounded w-full mb-4"
+      />
+
+      {/* Add User Form */}
+      <form
+        onSubmit={handleAddUser}
+        className="flex gap-2 mb-6 flex-col sm:flex-row"
+      >
+        <input
+          type="text"
+          placeholder="Name"
+          value={newUser.name}
+          onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+          className="border p-2 rounded flex-1"
+        />
+        <input
+          type="email"
+          placeholder="Email"
+          value={newUser.email}
+          onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+          className="border p-2 rounded flex-1"
+        />
+        <button
+          type="submit"
+          className="bg-blue-500 text-white px-4 py-2 rounded"
+        >
+          Add User
+        </button>
+      </form>
+
+      {/* User List */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filteredUsers.map((user) => (
+          <UserCard key={user.id} user={user} />
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default DashboardPage;
+
+
+// src/pages/UserDetailsPage.jsx
+import React, { useContext } from "react";
+import { useParams, Link } from "react-router-dom";
+import { UserContext } from "../context/UserContext";
+
+const UserDetailsPage = () => {
+  const { id } = useParams();
+  const { users } = useContext(UserContext);
+
+  const user = users.find((u) => u.id === parseInt(id));
+
+  if (!user) return <p className="text-center mt-10">User not found</p>;
+
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-bold mb-4">{user.name}</h1>
+      <p>Email: {user.email}</p>
+      <p>Phone: {user.phone || "N/A"}</p>
+      <p>Website: {user.website || "N/A"}</p>
+      <p>Company: {user.company?.name || "N/A"}</p>
+      <Link
+        to="/"
+        className="text-blue-500 hover:underline mt-4 inline-block"
+      >
+        ← Back to Dashboard
+      </Link>
+    </div>
+  );
+};
+
+export default UserDetailsPage;
+
+
+// src/App.js
+import React from "react";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import DashboardPage from "./pages/DashboardPage";
+import UserDetailsPage from "./pages/UserDetailsPage";
+
+function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/user/:id" element={<UserDetailsPage />} />
+      </Routes>
+    </Router>
+  );
+}
+
+export default App;
+
+
+// src/index.js
+import React from "react";
+import ReactDOM from "react-dom/client";
+import "./index.css";
+import App from "./App";
+import { UserProvider } from "./context/UserContext";
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(
+  <React.StrictMode>
+    <UserProvider>
+      <App />
+    </UserProvider>
+  </React.StrictMode>
+);
